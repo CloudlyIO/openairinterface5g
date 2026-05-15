@@ -372,7 +372,7 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
   pusch_config_pdu->Tpmi = 0;
   pusch_config_pdu->rnti = rnti;
   pusch_config_pdu->dmrs_ports = 1;
-  pusch_dmrs_AdditionalPosition_t add_pos = pusch_dmrs_pos2;
+  pusch_dmrs_AdditionalPosition_t add_pos = pusch_dmrs_pos0;
   int dmrslength = 1;
   NR_PUSCH_Config_t *pusch_Config = current_UL_BWP->pusch_Config;
 
@@ -482,6 +482,7 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
     // Time domain allocation
     pusch_config_pdu->start_symbol_index = tda_info->startSymbolIndex;
     pusch_config_pdu->nr_of_symbols = tda_info->nrOfSymbols;
+    add_pos = pusch_dmrs_pos0;   // ← ADD THIS LINE
     l_prime_mask = get_l_prime(tda_info->nrOfSymbols,
                                tda_info->mapping_type,
                                add_pos,
@@ -508,6 +509,13 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
 
     // Transform precoding according to 6.1.3 UE procedure for applying transform precoding on PUSCH in 38.214
     pusch_config_pdu->transform_precoding = get_transformPrecoding(current_UL_BWP, NR_UL_DCI_FORMAT_0_0, 0); // as if it was DCI 0_0
+    // Initialize DFT-s-OFDM sequence params for Msg3 when transform precoding is enabled.
+    // The rar_grant path has no DCI to derive these from, so use physCellId as n_RS_Id
+    // (per 38.211 sec 6.4.1.1.1.2; hopping not supported pre-RRC).
+    if (pusch_config_pdu->transform_precoding == transformPrecoder_enabled) {
+      pusch_config_pdu->dfts_ofdm.low_papr_group_number = mac->physCellId % 30;
+      pusch_config_pdu->dfts_ofdm.low_papr_sequence_number = 0;
+    }
 
     // Resource allocation in frequency domain according to 6.1.2.2 in TS 38.214
     pusch_config_pdu->resource_alloc = 1;
@@ -609,7 +617,7 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
     if (tp_enabled) {
 
       uint32_t n_RS_Id = 0;
-      if (NR_DMRS_ulconfig->transformPrecodingEnabled &&
+      if (NR_DMRS_ulconfig && NR_DMRS_ulconfig->transformPrecodingEnabled &&
           NR_DMRS_ulconfig->transformPrecodingEnabled->nPUSCH_Identity)
         n_RS_Id = *NR_DMRS_ulconfig->transformPrecodingEnabled->nPUSCH_Identity;
       else
