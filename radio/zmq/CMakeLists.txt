@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-CSSL-1.0
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 pkg_check_modules(zmq REQUIRED libzmq)
 add_library(ring_buffer ring_buffer.cpp)
 add_library(zmq_imported zmq_imported.cpp)

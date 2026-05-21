@@ -137,6 +137,10 @@ void nrue_set_cell_params(configmodule_interface_t *cfg)
                                          .N_RB_DL = get_nrUE_params()->N_RB_DL,
                                          .ssb_start = get_nrUE_params()->ssb_start_subcarrier,
                                          .used_by_ue = -1};
+
+    printf("[MSG3-DBG] UE DL freq from CLI -C: %llu Hz (%.6f MHz)\n", 
+		    (unsigned long long)nrue_cells[0].rf_frequency, nrue_cells[0].rf_frequency / 1e6);
+
     return;
   }
 
@@ -167,6 +171,9 @@ void nrue_set_cell_params(configmodule_interface_t *cfg)
           nrue_cells[cell_id].N_RB_DL,
           nrue_cells[cell_id].ssb_start);
   }
+
+  LOG_I(NR_PHY, "[MSG3-DBG] UE DL freq from CLI -C: %lu Hz (%.6f MHz)\n",
+                 nrue_cells[0].rf_frequency, nrue_cells[0].rf_frequency / 1e6);
 }
 
 int nrue_get_ru_count(void)

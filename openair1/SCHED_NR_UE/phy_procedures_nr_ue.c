@@ -377,7 +377,7 @@ void phy_procedures_nrUE_TX(PHY_VARS_NR_UE *ue, const UE_nr_rxtx_proc_t *proc, n
                                 txp,
                                 link_type_ul,
                                 was_symbol_used,
-                                ue->no_phase_pre_comp);
+                                true); // skip UL phase pre-comp for ZMQ interop with srsRAN
     stop_meas_nr_ue_phy(ue, OFDM_MOD_STATS);
   }
 

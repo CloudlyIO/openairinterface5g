@@ -172,7 +172,9 @@ uint32_t *nr_gold_pdsch(int N_RB_DL, int symbols_per_slot, int nid, int nscid, i
   int pdsch_dmrs_init_length = ((N_RB_DL * 24) >> 5) + 1;
   uint64_t x2tmp0 = (((uint64_t)symbols_per_slot * slot + symbol + 1) * (((uint64_t)nid << 1) + 1)) << 17;
   uint32_t x2 = (x2tmp0 + (nid << 1) + nscid) % (1U << 31); // cinit
-  LOG_D(PHY, "UE DMRS slot %d, symb %d, nscid %d, x2 %x\n", slot, symbol, nscid, x2);
+  //LOG_D(PHY, "UE DMRS slot %d, symb %d, nscid %d, x2 %x\n", slot, symbol, nscid, x2);
+  LOG_I(PHY, "Raja [DMRS CINIT] slot=%d symb=%d nid=%d nscid=%d x2=0x%x\n", slot, symbol, nid, nscid, x2);
+
   return gold_cache(x2, pdsch_dmrs_init_length);
 }
 

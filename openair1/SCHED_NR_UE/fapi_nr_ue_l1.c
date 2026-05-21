@@ -113,7 +113,7 @@ static void configure_ta_command(PHY_VARS_NR_UE *ue, fapi_nr_ta_command_pdu *ta_
   if (ta_command_pdu->is_rar) {
     ue->ta_slot = ta_command_pdu->ta_slot;
     ue->ta_frame = ta_command_pdu->ta_frame;
-    ue->ta_command = ta_command_pdu->ta_command + 31; // To use TA adjustment algo in ue_ta_procedures()
+    ue->ta_command = ta_command_pdu->ta_command + 31;
   } else {
     ue->ta_slot = (ta_command_pdu->ta_slot + ul_tx_timing_adjustment) % slots_per_frame;
     if (ta_command_pdu->ta_slot + ul_tx_timing_adjustment > slots_per_frame)
@@ -292,6 +292,11 @@ static void nr_ue_scheduled_response_ul(PHY_VARS_NR_UE *phy, fapi_nr_ul_config_r
               pdu->pusch_config_pdu.num_dmrs_cdm_grps_no_data);
 
         memcpy(pusch_pdu, &pdu->pusch_config_pdu, sizeof(*pusch_pdu));
+        // [MSG3-DBG] PHY uses ASN1 enum: transformPrecoder_disabled=1 (CP-OFDM), transformPrecoder_enabled=0 (DFT-s-OFDM).
+        // Force to 1 (CP-OFDM) to match srsRAN gNB (TP=false) for ZMQ simulation.
+        printf("[MSG3-DBG] fapi_nr_ue_l1: before force tp=%d\n", pusch_pdu->transform_precoding);
+        pusch_pdu->transform_precoding = 1; // transformPrecoder_disabled = CP-OFDM
+        printf("[MSG3-DBG] fapi_nr_ue_l1: after force tp=1 (CP-OFDM/ASN1-disabled)\n");
         dump_pusch_pdu(phy->Mod_id, ul_config->frame, ul_config->slot, pusch_pdu);
         if (pdu->pusch_config_pdu.tx_request_body.fapiTxPdu) {
           LOG_D(PHY,

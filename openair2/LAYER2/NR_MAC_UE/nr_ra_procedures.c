@@ -996,6 +996,10 @@ bool init_RA(NR_UE_MAC_INST_t *mac)
       ra->ra_config_index = rach_ConfigGeneric->prach_ConfigurationIndex;
   }
 
+  printf("[MSG3-DBG] UE nr_ra_procedures: ra_config_index=%d prach_ConfigurationIndex=%ld\n",
+         ra->ra_config_index,
+         rach_ConfigGeneric->prach_ConfigurationIndex);
+
   if (ra->ra_type == RA_2_STEP && twostep_generic && twostep_generic->msgA_RO_FDM_r16)
     ra->num_fd_occasions = 1 << *twostep_generic->msgA_RO_FDM_r16;
   else

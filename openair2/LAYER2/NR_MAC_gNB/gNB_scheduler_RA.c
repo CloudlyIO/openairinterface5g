@@ -1291,6 +1291,18 @@ static void nr_add_msg3(module_id_t module_idP, int CC_id, frame_t frameP, slot_
                                                       ul_bwp->pusch_Config && ul_bwp->pusch_Config->frequencyHopping,
                                                       UE->rnti,
                                                       mac->beam_info.beam_mode);
+  
+  printf("Raja [gNB MSG3 FINAL CFG] rb_start=%d rb_size=%d start_sym=%d n_sym=%d dmrs_mask=0x%x cdm=%d scrambling=%d tp=%d mcs=%d\n",
+       pusch_pdu->rb_start,
+       pusch_pdu->rb_size,
+       pusch_pdu->start_symbol_index,
+       pusch_pdu->nr_of_symbols,
+       pusch_pdu->ul_dmrs_symb_pos,
+       pusch_pdu->num_dmrs_cdm_grps_no_data,
+       pusch_pdu->ul_dmrs_scrambling_id,
+       pusch_pdu->transform_precoding,
+       pusch_pdu->mcs_index);
+  
   future_ul_tti_req->n_pdus += 1;
 
   // calling function to fill rar message

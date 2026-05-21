@@ -2383,8 +2383,10 @@ long get_transformPrecoding(const NR_UE_UL_BWP_t *current_UL_BWP, nr_dci_format_
     return *current_UL_BWP->configuredGrantConfig->transformPrecoder;
 
   long msg3_tp = NR_PUSCH_Config__transformPrecoder_disabled;
-  if (current_UL_BWP && current_UL_BWP->rach_ConfigCommon && current_UL_BWP->rach_ConfigCommon->msg3_transformPrecoder)
-    msg3_tp = NR_PUSCH_Config__transformPrecoder_enabled;
+  // [MSG3-DBG] Force TP disabled for ZMQ simulation — srsRAN gNB decodes Msg3 with TP=false.
+  // Original: if (current_UL_BWP && current_UL_BWP->rach_ConfigCommon && current_UL_BWP->rach_ConfigCommon->msg3_transformPrecoder)
+  //               msg3_tp = NR_PUSCH_Config__transformPrecoder_enabled;
+  printf("[MSG3-DBG] get_transformPrecoding: msg3_tp forced to DISABLED (0)\n");
 
   if (dci_format != NR_UL_DCI_FORMAT_0_0
       && current_UL_BWP

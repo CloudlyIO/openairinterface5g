@@ -316,7 +316,7 @@ static void map_current_symbol(const nr_phy_pxsch_params_t p,
     const unsigned int data_per_rb = NR_NB_SC_PER_RB - dmrs_per_rb;
 
     const c16_t *p_mod_dmrs = dmrs_seq + abs_start_rb * dmrs_per_rb;
-    c16_t *out_tmp = out + start_sc;
+	c16_t *out_tmp = out + start_sc;
     for (unsigned int rb = 0; rb < p.nb_rb; rb++) {
       if (rb == dc_rb) {
         // map RB at DC
@@ -328,6 +328,17 @@ static void map_current_symbol(const nr_phy_pxsch_params_t p,
           // else just move the pointer and following function will map the rb
           out_tmp -= p.fft_size;
         }
+      }
+      // [MSG3-DBG] Print first DMRS RB values to compare with srsRAN
+      static int dmrs_print_count = 0;
+      if (dmrs_print_count < 3) {
+        printf("[MSG3-DBG] UE DMRS rb=0 delta=%d p_mod_dmrs[0]=(%d,%d) [1]=(%d,%d) [2]=(%d,%d)\n",
+               p.delta,
+               p_mod_dmrs[0].r, p_mod_dmrs[0].i,
+               p_mod_dmrs[1].r, p_mod_dmrs[1].i,
+               p_mod_dmrs[2].r, p_mod_dmrs[2].i);
+        fflush(stdout);
+        dmrs_print_count++;
       }
       map_dmrs_ptr(p.delta, p_mod_dmrs, out_tmp);
       p_mod_dmrs += dmrs_per_rb;
@@ -465,10 +476,24 @@ static void map_symbols(const nr_phy_pxsch_params_t p,
     if (dmrs_symbol || ptrs_symbol) {
       gold = nr_gold_pusch(p.num_rb_max, p.symbols_per_slot, p.dmrs_scrambling_id, p.scid, slot, l);
     }
+    
     if (dmrs_symbol) {
+
       c16_t mod_dmrs[ALNARS_16_4(n_dmrs)] __attribute((aligned(16)));
       if (p.transform_precoding == transformPrecoder_disabled) {
         nr_modulation(gold, n_dmrs * 2, DMRS_MOD_ORDER, (int16_t *)mod_dmrs);
+        // Print DMRS IQ at the actual start RB with slot/symbol tag for srsRAN comparison
+        {
+          const unsigned int dmrs_per_rb_dbg = (p.dmrs_type == pusch_dmrs_type1) ? 6 : 4;
+          const unsigned int abs_start_rb_dbg = p.bwp_start + p.start_rb;
+          const unsigned int offset = abs_start_rb_dbg * dmrs_per_rb_dbg;
+          printf("[MSG3-DMRS] UE slot=%u sym=%d gold[3]=0x%08x mod[%u]=(%d,%d) [%u]=(%d,%d) [%u]=(%d,%d)\n",
+                 slot, l, ((const uint32_t *)gold)[3],
+                 offset,   mod_dmrs[offset].r,   mod_dmrs[offset].i,
+                 offset+1, mod_dmrs[offset+1].r, mod_dmrs[offset+1].i,
+                 offset+2, mod_dmrs[offset+2].r, mod_dmrs[offset+2].i);
+          fflush(stdout);
+        }
         dmrs_amp_mult(p.Wt, p.Wf, mod_dmrs, mod_dmrs_amp, n_dmrs, p.dmrs_type, p.num_cdm_no_data);
       } else {
         dmrs_amp_mult(p.Wt, p.Wf, dmrs_seq, mod_dmrs_amp, n_dmrs, p.dmrs_type, p.num_cdm_no_data);
@@ -659,6 +684,9 @@ static rate_match_info_uci_t calc_rate_match_info_uci(const nfapi_nr_ue_pusch_pd
   for (int l = start_symbol; l < start_symbol + number_of_symbols; l++) {
     if (!((ul_dmrs_symb_pos >> l) & 0x01)) {
       s1 += nb_rb * NR_NB_SC_PER_RB;
+    } else {
+        printf("Raja [UE REAL DMRS MAP] sym=%d dmrs_mask=0x%04x\n",
+				l, ul_dmrs_symb_pos);
     }
   }
 
@@ -1342,6 +1370,10 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
   c16_t ulsch_mod_tp[max_num_re] __attribute__((aligned(16)));
   memset(ulsch_mod_tp, 0, sizeof(ulsch_mod_tp));
 
+  printf("Raja FINAL TP CHECK = %d (forced skip for ZMQ/srsRAN)\n", pusch_pdu->transform_precoding);
+  fflush(stdout);
+
+  // transformPrecoder_enabled=0 (DFT-s-OFDM), transformPrecoder_disabled=1 (CP-OFDM). With tp=1 this block is skipped.
   if (pusch_pdu->transform_precoding == transformPrecoder_enabled) {
     uint32_t nb_re_pusch = nb_rb * NR_NB_SC_PER_RB;
     uint32_t y_offset = 0;
@@ -1352,7 +1384,9 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
     u = pusch_pdu->dfts_ofdm.low_papr_group_number;
     v = pusch_pdu->dfts_ofdm.low_papr_sequence_number;
     dmrs_seq = dmrs_lowpaprtype1_ul_ref_sig[u][v][index];
-
+	
+    printf("Raja [OAI DMRS] low-PAPR u=%d v=%d index=%d\n", u, v, index);
+	
     AssertFatal(index >= 0,
                 "Num RBs not configured according to 3GPP 38.211 section 6.3.1.4. For PUSCH with transform precoding, num RBs "
                 "cannot be multiple "
@@ -1418,6 +1452,17 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
 
     c16_t *data = (pusch_pdu->transform_precoding == transformPrecoder_enabled) ? ulsch_mod_tp : ulsch_mod[nl];
 
+	printf("[OAI DMRS] scid(nscid)=%d scrambling_id=%u\n",
+       pusch_pdu->scid, pusch_pdu->ul_dmrs_scrambling_id);
+
+    printf("Raja [UE PUSCH CFG] tp=%d dmrs_type=%d cdm=%d dmrs_mask=0x%04x start_sym=%d n_sym=%d\n",
+           pusch_pdu->transform_precoding,
+           pusch_pdu->dmrs_config_type,
+           pusch_pdu->num_dmrs_cdm_grps_no_data,
+           pusch_pdu->ul_dmrs_symb_pos,
+           pusch_pdu->start_symbol_index,
+           pusch_pdu->nr_of_symbols);
+
     nr_phy_pxsch_params_t params = {.rnti = rnti,
                                     .K_ptrs = K_ptrs,
                                     .k_RE_ref = k_RE_ref,
@@ -1443,7 +1488,19 @@ void nr_ue_ulsch_procedures(PHY_VARS_NR_UE *UE,
                                     .delta = delta,
                                     .num_cdm_no_data = cdm_grps_no_data};
 
-    map_symbols(params, slot, dmrs_seq, data, tx_precoding[nl]);
+    // TP DMRS fix: dmrs_seq only covers allocated RBs (nb_rb*6 elements).
+    // map_current_symbol offsets by abs_start_rb*6. Pad with a full-sized buffer.
+    c16_t *dmrs_seq_map = dmrs_seq;
+    c16_t *tp_dmrs_padded = NULL;
+    if (pusch_pdu->transform_precoding == transformPrecoder_enabled && dmrs_seq) {
+      int abs_rb = pusch_pdu->bwp_start + start_rb;
+      int buf_size = (abs_rb + nb_rb) * 6;
+      tp_dmrs_padded = (c16_t *)calloc(buf_size, sizeof(c16_t));
+      memcpy(tp_dmrs_padded + abs_rb * 6, dmrs_seq, nb_rb * 6 * sizeof(c16_t));
+      dmrs_seq_map = tp_dmrs_padded;
+    }
+    map_symbols(params, slot, dmrs_seq_map, data, tx_precoding[nl]);
+    if (tp_dmrs_padded) free(tp_dmrs_padded);
 
   } // for (nl=0; nl < Nl; nl++)
 

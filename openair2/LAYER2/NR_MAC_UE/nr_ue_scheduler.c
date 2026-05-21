@@ -482,14 +482,37 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
     // Time domain allocation
     pusch_config_pdu->start_symbol_index = tda_info->startSymbolIndex;
     pusch_config_pdu->nr_of_symbols = tda_info->nrOfSymbols;
-    add_pos = pusch_dmrs_pos0;   // ← ADD THIS LINE
+    add_pos = pusch_dmrs_pos2;   // Raja fix: match srsRAN gNB MSG3 DMRS additional pos2
     l_prime_mask = get_l_prime(tda_info->nrOfSymbols,
                                tda_info->mapping_type,
                                add_pos,
                                dmrslength,
                                tda_info->startSymbolIndex,
                                mac->dmrs_TypeA_Position);
-    LOG_D(NR_MAC, "MSG3 start_sym:%d NR Symb:%d mappingtype:%d, DMRS_MASK:%x\n", pusch_config_pdu->start_symbol_index, pusch_config_pdu->nr_of_symbols, tda_info->mapping_type, l_prime_mask);
+    pusch_config_pdu->ul_dmrs_symb_pos = l_prime_mask;
+
+    LOG_I(NR_MAC, "RAJA - [MSG3 DMRS] start_sym=%d nr_of_symbols=%d mapping=%d add_pos=%d dmrs_mask=0x%x scid=%d cdm_grps=%d scrambling_id=%u tp=%d\n",
+      pusch_config_pdu->start_symbol_index,
+      pusch_config_pdu->nr_of_symbols,
+      tda_info->mapping_type,
+      add_pos,
+      l_prime_mask,
+      pusch_config_pdu->scid,
+      pusch_config_pdu->num_dmrs_cdm_grps_no_data,
+      pusch_config_pdu->ul_dmrs_scrambling_id,
+      pusch_config_pdu->transform_precoding);
+
+    printf("[MSG3-DBG] UE Msg3 DMRS: start_sym=%d n_sym=%d mapping=%d add_pos=%d dmrs_mask=0x%04x scid=%d cdm=%d scrambling_id=%u tp=%d\n",
+      pusch_config_pdu->start_symbol_index,
+      pusch_config_pdu->nr_of_symbols,
+      tda_info->mapping_type,
+      add_pos,
+      l_prime_mask,
+      pusch_config_pdu->scid,
+      pusch_config_pdu->num_dmrs_cdm_grps_no_data,
+      pusch_config_pdu->ul_dmrs_scrambling_id,
+      pusch_config_pdu->transform_precoding);
+    fflush(stdout);
 
 #ifdef DEBUG_MSG3
     LOG_D(NR_MAC, "In %s BWP assignment (BWP (start %d, size %d) \n", __FUNCTION__, pusch_config_pdu->bwp_start, pusch_config_pdu->bwp_size);
@@ -502,14 +525,30 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
 
     // DM-RS configuration according to 6.2.2 UE DM-RS transmission procedure in 38.214
     pusch_config_pdu->num_dmrs_cdm_grps_no_data = 2;
+	
+	LOG_I(NR_MAC,
+		  "[MSG3 FINAL CFG] rb_start=%d rb_size=%d start_sym=%d n_sym=%d dmrs_mask=0x%x cdm=%d scrambling=%d tp=%d mcs=%d\n",
+		  pusch_config_pdu->rb_start,
+		  pusch_config_pdu->rb_size,
+		  pusch_config_pdu->start_symbol_index,
+		  pusch_config_pdu->nr_of_symbols,
+		  l_prime_mask,
+		  pusch_config_pdu->num_dmrs_cdm_grps_no_data,
+		  pusch_config_pdu->ul_dmrs_scrambling_id,
+		  pusch_config_pdu->transform_precoding,
+		  pusch_config_pdu->mcs_index);
 
     // DMRS sequence initialization [TS 38.211, sec 6.4.1.1.1].
     // Should match what is sent in DCI 0_1, otherwise set to 0.
     pusch_config_pdu->scid = 0;
 
     // Transform precoding according to 6.1.3 UE procedure for applying transform precoding on PUSCH in 38.214
-    pusch_config_pdu->transform_precoding = get_transformPrecoding(current_UL_BWP, NR_UL_DCI_FORMAT_0_0, 0); // as if it was DCI 0_0
-    // Initialize DFT-s-OFDM sequence params for Msg3 when transform precoding is enabled.
+    // PHY uses ASN1 enum: transformPrecoder_disabled=1 (CP-OFDM), transformPrecoder_enabled=0 (DFT-s-OFDM).
+    // [MSG3-DBG] Force CP-OFDM for ZMQ+srsRAN gNB (TP=false). ASN1 disabled=1.
+    pusch_config_pdu->transform_precoding = 1; // transformPrecoder_disabled = CP-OFDM
+    printf("[MSG3-DBG] Msg3 transform_precoding forced to 1 (CP-OFDM/ASN1-disabled)\n");
+    
+	// Initialize DFT-s-OFDM sequence params for Msg3 when transform precoding is enabled.
     // The rar_grant path has no DCI to derive these from, so use physCellId as n_RS_Id
     // (per 38.211 sec 6.4.1.1.1.2; hopping not supported pre-RRC).
     if (pusch_config_pdu->transform_precoding == transformPrecoder_enabled) {
@@ -559,8 +598,11 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
     pusch_config_pdu->nr_of_symbols = tda_info->nrOfSymbols;
 
     /* Transform precoding */
-    pusch_config_pdu->transform_precoding = get_transformPrecoding(current_UL_BWP, dci_format, 0);
-    bool tp_enabled = pusch_config_pdu->transform_precoding == NR_PUSCH_Config__transformPrecoder_enabled;
+    // PHY uses ASN1: transformPrecoder_disabled=1 (CP-OFDM), transformPrecoder_enabled=0 (DFT-s-OFDM).
+    // [MSG3-DBG] Force CP-OFDM for ZMQ+srsRAN gNB. ASN1 disabled=1.
+    pusch_config_pdu->transform_precoding = 1; // transformPrecoder_disabled = CP-OFDM
+    printf("[MSG3-DBG] DCI path transform_precoding forced to 1 (CP-OFDM/ASN1-disabled)\n");
+    bool tp_enabled = false;
 
     /*DCI format-related configuration*/
     if (dci_format == NR_UL_DCI_FORMAT_0_0) {
@@ -693,7 +735,9 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
     /* HARQ_PROCESS_NUMBER */
     pusch_config_pdu->pusch_data.harq_process_id = pid;
 
-    if (NR_DMRS_ulconfig != NULL)
+    if (rnti_type == TYPE_TC_RNTI_)
+      add_pos = pusch_dmrs_pos2; // Raja fix: match srsRAN MSG3 DMRS pos2
+    else if (NR_DMRS_ulconfig != NULL)
       add_pos = (NR_DMRS_ulconfig->dmrs_AdditionalPosition == NULL) ? 2 : *NR_DMRS_ulconfig->dmrs_AdditionalPosition;
 
     /* DMRS */
@@ -761,6 +805,8 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
         rnti_types(rnti_type));
 
   pusch_config_pdu->ul_dmrs_symb_pos = l_prime_mask;
+  printf("[MSG3-DBG] UE DCI PUSCH DMRS: add_pos=%d ul_dmrs_symb_pos=0x%04x\n",
+         add_pos, pusch_config_pdu->ul_dmrs_symb_pos);
   pusch_config_pdu->qam_mod_order = nr_get_Qm_ul(pusch_config_pdu->mcs_index, pusch_config_pdu->mcs_table);
   if (pusch_config_pdu->qam_mod_order == 0) {
     LOG_W(NR_MAC, "Invalid Mod order, likely due to unexpected UL DCI. Ignoring DCI! \n");
@@ -856,6 +902,22 @@ int nr_config_pusch_pdu(NR_UE_MAC_INST_t *mac,
   mac->stats.ul.total_symbols += bits / pusch_config_pdu->qam_mod_order;
   mac->stats.ul.rb_size += pusch_config_pdu->rb_size;
   mac->stats.ul.nr_of_symbols += pusch_config_pdu->nr_of_symbols;
+
+  pusch_config_pdu->ul_dmrs_scrambling_id = mac->physCellId;
+  pusch_config_pdu->scid = 0;
+  pusch_config_pdu->num_dmrs_cdm_grps_no_data = 2;
+  
+  LOG_I(NR_MAC,
+        "Raja [MSG3 FINAL CFG] rb_start=%d rb_size=%d start_sym=%d n_sym=%d dmrs_mask=0x%x cdm=%d scrambling=%d tp=%d mcs=%d\n",
+        pusch_config_pdu->rb_start,
+        pusch_config_pdu->rb_size,
+        pusch_config_pdu->start_symbol_index,
+        pusch_config_pdu->nr_of_symbols,
+        pusch_config_pdu->ul_dmrs_symb_pos,
+        pusch_config_pdu->num_dmrs_cdm_grps_no_data,
+        pusch_config_pdu->ul_dmrs_scrambling_id,
+        pusch_config_pdu->transform_precoding,
+        pusch_config_pdu->mcs_index);
 
   return 0;
 }

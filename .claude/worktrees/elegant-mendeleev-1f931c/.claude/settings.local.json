@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls \"/mnt/c/Users/Raja\" 2>&1 | head -5; ls /home/raja/cloudlyran_full/cloudlyRAN/submodule/ 2>&1 | head -10)",
+      "Bash(ls //wsl.localhost/ubuntu-22.04/home/raja/cloudlyran_full/cloudlyRAN/submodule/srsRAN_Project 2>&1 | head -20)",
+      "Bash(find /mnt -path \"*srsRAN_Project*\" -name \"ra_scheduler.cc\" 2>/dev/null | head -5)",
+      "Bash(ls -la / | grep mnt)",
+      "Bash(cd \"\\\\\\\\wsl.localhost\\\\ubuntu-22.04\\\\home\\\\raja\\\\cloudlyran_full\\\\cloudlyRAN\\\\submodule\\\\openairinterface5g\")",
+      "Bash(find //wsl.localhost/ubuntu-22.04/home/raja -type d -name \"*srs*\" 2>/dev/null | head -10)",
+      "Read(///wsl.localhost/ubuntu-22.04/home/**)",
+      "Bash(find . -maxdepth 3 -type d -name \"*srs*\")",
+      "Bash(ls -la //wsl.localhost/ubuntu-22.04/home/raja/cloudlyran-repo/submodule/srsRAN_Project/ | head -30)",
+      "Bash(ls -la //wsl.localhost/ubuntu-22.04/home/raja/cloudlyran/src/srsRAN_Project/ | head -30)",
+      "Bash(grep -n \"void ra_scheduler::fill_rar_grant\" //wsl.localhost/ubuntu-22.04/home/raja/cloudlyran/src/srsRAN_Project/lib/scheduler/common_scheduling/ra_scheduler.cpp)",
+      "Bash(find //wsl.localhost/ubuntu-22.04/home/raja/cloudlyran/src/srsRAN_Project/lib -name \"*.h\" -path \"*/upper/*\" | grep -E \"upper_phy|upper_phy_impl\" | head -10)",
+      "Bash(ls \"\\\\\\\\wsl$\\\\Ubuntu-22.04\\\\home\\\\raja\\\\cloudlyran_full\\\\cloudlyRAN\\\\submodule\\\\openairinterface5g\\\\.claude\\\\worktrees\\\\elegant-mendeleev-1f931c\")",
+      "Bash(find \"\\\\\\\\wsl$\\\\Ubuntu-22.04\\\\home\\\\raja\\\\cloudlyran_full\\\\cloudlyRAN\\\\submodule\\\\openairinterface5g\\\\.claude\\\\worktrees\\\\elegant-mendeleev-1f931c\" -maxdepth 2 -type d 2>/dev/null | sort)"
+    ]
+  }
+}
