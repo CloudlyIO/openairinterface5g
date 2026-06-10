@@ -60,6 +60,23 @@ static void fill_dci_search_candidates(const NR_SearchSpace_t *ss, fapi_nr_dl_co
     }
   }
   rel15->number_of_candidates = i;
+  // [CCE-CANDIDATES] one-shot per SS: shows what CCE positions OAI will blind-decode.
+  // Cross-check against srsRAN [CCE-ALLOC] log to confirm CCE alignment.
+  static long last_ss_logged = -1;
+  if (ss->searchSpaceId != last_ss_logged && i > 0) {
+    last_ss_logged = ss->searchSpaceId;
+    char cce_buf[256];
+    int pos = 0;
+    for (int k = 0; k < i && pos < (int)sizeof(cce_buf) - 20; k++)
+      pos += snprintf(cce_buf + pos, sizeof(cce_buf) - pos, " CCE[%d]=%d(L%d)", k, rel15->CCE[k], rel15->L[k]);
+    int N_CCE_computed = 0;
+    for (int f = 0; f < 6; f++)
+      for (int t = 0; t < 8; t++)
+        N_CCE_computed += ((rel15->coreset.frequency_domain_resource[f] >> t) & 1);
+    N_CCE_computed *= rel15->coreset.duration;
+    LOG_I(NR_MAC, "[CCE-CANDIDATES] SS#%ld CS#%ld N_CCE=%d Y=%u nof_cand=%d:%s\n",
+          ss->searchSpaceId, *ss->controlResourceSetId, N_CCE_computed, Y, i, cce_buf);
+  }
 }
 
 static NR_ControlResourceSet_t *ue_get_coreset(const NR_BWP_PDCCH_t *config, const int coreset_id)
@@ -498,6 +515,30 @@ void ue_dci_configuration(NR_UE_MAC_INST_t *mac, fapi_nr_dl_config_request_t *dl
       and in a given slot more than one SS become active. For the moment, we assume such configuration wouldn't happen
       and hence don't handle it for the sake of implementation simplicity.
     */
+    // [SS2-CONFIG] one-shot: confirms list_SS populated from RRCSetup PDCCH-Config and shows SS/CS params.
+    static bool ss_config_logged = false;
+    if (!ss_config_logged) {
+      ss_config_logged = true;
+      LOG_I(NR_MAC, "[SS2-CONFIG] UE_CONNECTED: dl_bwp_id=%d list_SS.count=%d\n",
+            dl_bwp_id, pdcch_config->list_SS.count);
+      for (int dbg = 0; dbg < pdcch_config->list_SS.count; dbg++) {
+        NR_SearchSpace_t *ss_dbg = pdcch_config->list_SS.array[dbg];
+        int dbg_period = 0, dbg_offset = 0;
+        get_monitoring_period_offset(ss_dbg, &dbg_period, &dbg_offset);
+        int dbg_cand[5] = {0};
+        int dummy_agg;
+        for (int al_idx = 0, al = 1; al <= 16; al <<= 1, al_idx++)
+          find_aggregation_candidates(&dummy_agg, &dbg_cand[al_idx], ss_dbg, al);
+        LOG_I(NR_MAC,
+              "[SS2-CONFIG]   SS[%d] id=%ld cs=%ld type=%d cand=[AL1:%d AL2:%d AL4:%d AL8:%d AL16:%d] period=%d offset=%d\n",
+              dbg, ss_dbg->searchSpaceId, *ss_dbg->controlResourceSetId,
+              ss_dbg->searchSpaceType ? ss_dbg->searchSpaceType->present : -1,
+              dbg_cand[0], dbg_cand[1], dbg_cand[2], dbg_cand[3], dbg_cand[4],
+              dbg_period, dbg_offset);
+      }
+      if (pdcch_config->list_SS.count == 0)
+        LOG_E(NR_MAC, "[SS2-CONFIG] WARN: list_SS is EMPTY — C-RNTI monitoring falls back to SIB1 CSS!\n");
+    }
     bool configured_fallback_dci = false;
     for (int i = 0; i < pdcch_config->list_SS.count; i++) {
       NR_SearchSpace_t *ss = pdcch_config->list_SS.array[i];
